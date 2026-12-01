@@ -341,10 +341,20 @@ mkdir -p "$DATI/home" "$RADICE/var" "$RADICE/data"
 cat > "$RADICE/etc/fstab" <<'FINE'
 # fatto da costruisci.sh: il sistema in sola lettura, i dati a parte
 PARTLABEL=system  /      ext4  ro                0 1
-PARTLABEL=data    /data  ext4  defaults,nodev    0 2
+PARTLABEL=data    /data  ext4  defaults,nodev,x-systemd.after=systemd-repart.service,x-systemd.growfs  0 2
 /data/var         /var   none  bind              0 0
 /data/home        /home  none  bind              0 0
 FINE
+# LA PARTIZIONE DEI DATI SI ALLARGA DA SOLA (la persona, 01/12/2026). Il disco nasce piccolo; a ogni
+# avvio systemd-repart guarda le partizioni del disco del sistema e allarga "data", l'ultima, fino
+# alla fine del disco (se c'e' spazio: dalla seconda volta non fa niente). Poi /data si monta e
+# systemd-growfs (x-systemd.growfs in fstab) allarga il formato ext4 dentro la partizione.
+# systemd-repart riconosce le partizioni dal tipo e dall'ordine: "system" e "data" hanno lo stesso
+# tipo (Linux), quindi servono tutte e due le righe, nell'ordine; "system" non si allarga, perche'
+# subito dopo c'e' "data". La partizione "avvio" (tipo diverso) la lascia com'e'.
+mkdir -p "$RADICE/etc/repart.d"
+printf '[Partition]\nType=linux-generic\n' > "$RADICE/etc/repart.d/10-system.conf"
+printf '[Partition]\nType=linux-generic\n' > "$RADICE/etc/repart.d/20-data.conf"
 # Quello che systemd scriverebbe in /etc al primo avvio si fa qui, perche' /etc non si scrive:
 # il numero fisso del computer (machine-id: uno per ogni costruzione) e gli utenti di sistema.
 od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$RADICE/etc/machine-id"
@@ -399,10 +409,16 @@ SETTORI_MB=2048
 MISURA_AVVIO=64
 MISURA_SISTEMA=$(( $(du -sm "$RADICE" | cut -f1) * 13 / 10 + 64 ))
 INIZIO_SISTEMA=$((1 + MISURA_AVVIO))
-MISURA_DATI=8192                  # i dati: 8 GB, per le app Flatpak (il file del disco e' "sparso")
+# i dati: quanto serve adesso (le app gia' dentro, se ci sono) piu' un margine; al primo avvio
+# systemd-repart li allarga fino alla fine del disco
+MISURA_DATI=$(( $(du -sm "$DATI" | cut -f1) * 13 / 10 + 64 ))
 INIZIO_DATI=$((INIZIO_SISTEMA + MISURA_SISTEMA))
 TOTALE=$((INIZIO_DATI + MISURA_DATI + 1))
-echo "6. disco: avvio $MISURA_AVVIO MB, system $MISURA_SISTEMA MB, data $MISURA_DATI MB"
+# Le macchine di QEMU non hanno una chiavetta vera: il file e' la loro "chiavetta finta", grande
+# DISCO_GB (macchine/<nome>.conf); la parte vuota in fondo la riempie systemd-repart all'avvio.
+# Per le macchine vere il file e' grande quanto serve: lo spazio lo da' la chiavetta.
+[ -n "$DISCO_GB" ] && [ $((DISCO_GB * 1024)) -gt $TOTALE ] && TOTALE=$((DISCO_GB * 1024))
+echo "6. disco: avvio $MISURA_AVVIO MB, system $MISURA_SISTEMA MB, data $MISURA_DATI MB (file da $TOTALE MB)"
 rm -f "$B/disco-$MACCHINA.img"
 truncate -s ${TOTALE}M "$B/disco-$MACCHINA.img"
 sfdisk -q "$B/disco-$MACCHINA.img" <<FINE

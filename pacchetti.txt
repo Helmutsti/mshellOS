@@ -47,3 +47,5 @@ ncurses-base     # le descrizioni dei terminali (cosa manda ogni tasto, come si 
 polkitd          # polkit: dice a systemd chi puo' fare cosa; la persona seduta al computer puo' spegnerlo dal pulsante della barra senza essere l'amministratore (come in GNOME e KDE)
 # L'OROLOGIO (la persona, 28/11/2026: sul portatile la data era sbagliata di giorni)
 systemd-timesyncd  # il servizio di systemd che, appena c'e' rete, prende l'ora esatta da internet e corregge quella del sistema
+# IL DISCO CHE SI ALLARGA (la persona, 01/12/2026: "si' assolutamente metti questo pacchetto")
+systemd-repart   # il pezzo di systemd che al primo avvio allarga la partizione dei dati fino alla fine del disco: l'immagine nasce piccola e su ogni chiavetta lo spazio si usa tutto (come le immagini moderne fatte con systemd)
