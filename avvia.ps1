@@ -18,13 +18,21 @@ if ($LASTEXITCODE -ne 0) {
 docker run --rm --privileged -v "${qui}:/w" $attrezzi sh /w/costruisci.sh qemu-pc
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+# LA CHIAVETTA FINTA: il disco costruito e' grande quanto serve; QEMU lo usa attraverso un disco
+# "a strati" da 10 GB (qcow2: il disco costruito sotto, le scritture sopra, il file cresce solo con
+# quello che si scrive), e al primo avvio systemd-repart ci allarga la partizione dei dati.
+$chiavetta = "$qui\build\chiavetta-qemu-pc.qcow2"
+Remove-Item -ErrorAction SilentlyContinue $chiavetta
+& "C:\Program Files\qemu\qemu-img.exe" create -q -f qcow2 -b "$qui\build\disco-qemu-pc.img" -F raw $chiavetta 10G
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 # -display gtk,zoom-to-fit=off: la finestra prende la misura dello schermo di mshell (con
 # zoom-to-fit acceso, il predefinito, restava 853x575 e lo tagliava). Non SDL: la sua finestra
 # si bloccava (QEMU smetteva di rispondere, anche al monitor).
 # il firmware UEFI (OVMF, che viene con QEMU) trova \EFI\BOOT\BOOTX64.EFI nella partizione "avvio"
 & "C:\Program Files\qemu\qemu-system-x86_64.exe" -machine q35 -nodefaults -m 2048 `
     -drive "if=pflash,format=raw,readonly=on,file=C:\Program Files\qemu\share\edk2-x86_64-code.fd" `
-    -drive "if=none,id=disco,file=$qui\build\disco-qemu-pc.img,format=raw" `
+    -drive "if=none,id=disco,file=$chiavetta,format=qcow2" `
     -device "virtio-blk-pci,drive=disco,bootindex=1" `
     -vga none -device "virtio-vga,xres=1280,yres=800" `
     -device qemu-xhci -device usb-tablet -display "gtk,zoom-to-fit=off" `

@@ -10,6 +10,7 @@
 - Il vecchio mshell fatto da zero è nel ramo e nell'etichetta `archivio-mshell-da-zero`: disegni Figma, librerie e app si riprendono da lì quando servono. Il ramo `main` è questo sistema Debian.
 - Primo passo: niente `login`, accesso automatico all'amministratore sul terminale (finché non c'è la schermata di accesso grafica).
 - Si lavora sul processore del computer (PC x86_64, Mac arm64); Docker e QEMU nativi.
+- La parte x86 si costruisce sul server Debian x86 della persona in rete locale (`<IP-server>`, utente `sala` nel gruppo docker), con `sh costruisci-x86.sh <macchina>`. L'indirizzo vero sta solo sul Mac, nel file `.server-x86` (escluso da git): non va mai scritto nel repo.
 
 ## Lavorare
 - Aprire solo i file che servono; compilazione silenziosa; commit solo quando la persona lo chiede.

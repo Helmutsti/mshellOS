@@ -9,9 +9,9 @@
 # Cosa fa (guida: strumenti/LEGGIMI-prove.md):
 #   1. compila i programmi di mshell nel container degli attrezzi (strumenti/compila.sh), in
 #      build/prova-<posto>/radice;
-#   2. se il QEMU di prova non e' acceso, lo accende (finestra nascosta) su una copia del disco
-#      (build/prova-<posto>/disco.img, rifatta quando build/disco-qemu-pc.img e' piu' nuovo), con -snapshot:
-#      nel disco non si scrive mai;
+#   2. se il QEMU di prova non e' acceso, lo accende (finestra nascosta) sulla "chiavetta finta" da
+#      10 GB (build/prova-<posto>/disco.qcow2: un disco a strati con sotto build/disco-qemu-pc.img,
+#      rifatto quando quello e' piu' nuovo), con -snapshot: nel disco non si scrive mai;
 #   3. dalla seriale (la shell dell'amministratore) copia dentro i programmi nuovi in /run/prova e
 #      li "sovrappone" a quelli del sistema (mount --bind), poi riavvia solo la scrivania (greetd);
 #   4. esegue il copione: tasti, attese, foto dello schermo (in build/prova-<posto>/foto/<nome>.png);
@@ -62,12 +62,14 @@ NOME_DISCO = "disco-qemu-mac.img" if MAC else "disco-qemu-pc.img"
 DISCO_BASE = QUI / "build" / NOME_DISCO
 if not DISCO_BASE.exists() and ".claude" in QUI.parts:
     DISCO_BASE = Path(*QUI.parts[:QUI.parts.index(".claude")]) / "build" / NOME_DISCO
-DISCO = PROVA / "disco.img"
+DISCO = PROVA / "disco.qcow2"
 if MAC:
     QEMU = "/opt/homebrew/bin/qemu-system-aarch64"
+    QEMU_IMG = "/opt/homebrew/bin/qemu-img"
     FIRMWARE = "/opt/homebrew/share/qemu/edk2-aarch64-code.fd"
 else:
     QEMU = r"C:\Program Files\qemu\qemu-system-x86_64.exe"
+    QEMU_IMG = r"C:\Program Files\qemu\qemu-img.exe"
     FIRMWARE = r"C:\Program Files\qemu\share\edk2-x86_64-code.fd"
 P_MONITOR, P_SERIALE, P_QMP = 4450 + 10 * POSTO, 4451 + 10 * POSTO, 4452 + 10 * POSTO
 ATTREZZI = "mshell-debian-attrezzi"
@@ -110,12 +112,12 @@ def accendi():
     if not DISCO_BASE.exists():
         sys.exit(f"FALLITA: manca build/{NOME_DISCO}: serve una costruzione completa (agente principale)")
     if not DISCO.exists() or DISCO.stat().st_mtime < DISCO_BASE.stat().st_mtime:
-        if MAC:
-            DISCO.unlink(missing_ok=True)
-            subprocess.run(["cp", "-c", str(DISCO_BASE), str(DISCO)], check=True)  # copia istantanea (APFS)
-        else:
-            shutil.copyfile(DISCO_BASE, DISCO)
-        scrivi("copiato il disco di prova")
+        # LA CHIAVETTA FINTA: un disco a strati (qcow2) da 10 GB con sotto il disco costruito, che e'
+        # grande quanto serve; al primo avvio systemd-repart ci allarga la partizione dei dati
+        DISCO.unlink(missing_ok=True)
+        subprocess.run([QEMU_IMG, "create", "-q", "-f", "qcow2", "-b", str(DISCO_BASE), "-F", "raw",
+                        str(DISCO), "10G"], check=True)
+        scrivi("fatta la chiavetta finta di prova")
     if MAC:
         # la macchina ARM di QEMU con l'accelerazione del Mac (hvf); niente tastiera di serie: una USB
         macchina = ["-machine", "virt", "-accel", "hvf", "-cpu", "host", "-smp", "4", "-nodefaults", "-m", "2048",
@@ -128,7 +130,7 @@ def accendi():
         video = ["-vga", "none", "-device", "virtio-vga,xres=1280,yres=800"]
         usb = ["-device", "qemu-xhci", "-device", "usb-tablet"]
     argomenti = [QEMU, *macchina,
-                 "-drive", f"if=none,id=disco,file={DISCO},format=raw",
+                 "-drive", f"if=none,id=disco,file={DISCO},format=qcow2",
                  *([] if SCRIVI else ["-snapshot"]),
                  "-device", "virtio-blk-pci,drive=disco,bootindex=1",
                  *video, *usb, "-display", "none",

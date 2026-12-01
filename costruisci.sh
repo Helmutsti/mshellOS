@@ -414,11 +414,9 @@ INIZIO_SISTEMA=$((1 + MISURA_AVVIO))
 MISURA_DATI=$(( $(du -sm "$DATI" | cut -f1) * 13 / 10 + 64 ))
 INIZIO_DATI=$((INIZIO_SISTEMA + MISURA_SISTEMA))
 TOTALE=$((INIZIO_DATI + MISURA_DATI + 1))
-# Le macchine di QEMU non hanno una chiavetta vera: il file e' la loro "chiavetta finta", grande
-# DISCO_GB (macchine/<nome>.conf); la parte vuota in fondo la riempie systemd-repart all'avvio.
-# Per le macchine vere il file e' grande quanto serve: lo spazio lo da' la chiavetta.
-[ -n "$DISCO_GB" ] && [ $((DISCO_GB * 1024)) -gt $TOTALE ] && TOTALE=$((DISCO_GB * 1024))
-echo "6. disco: avvio $MISURA_AVVIO MB, system $MISURA_SISTEMA MB, data $MISURA_DATI MB (file da $TOTALE MB)"
+# Il file e' grande quanto serve: lo spazio in piu' lo da' la chiavetta (o, in QEMU, la "chiavetta
+# finta" da 10 GB che fanno avvia-mac.sh, avvia.ps1 e la prova veloce, fuori da questo file)
+echo "6. disco: avvio $MISURA_AVVIO MB, system $MISURA_SISTEMA MB, data $MISURA_DATI MB"
 rm -f "$B/disco-$MACCHINA.img"
 truncate -s ${TOTALE}M "$B/disco-$MACCHINA.img"
 sfdisk -q "$B/disco-$MACCHINA.img" <<FINE

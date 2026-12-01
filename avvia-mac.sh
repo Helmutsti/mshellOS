@@ -50,4 +50,7 @@ else
     rm -f "$disco"
     cp -c "$qui/build/disco-qemu-mac.img" "$disco"
 fi
+# LA CHIAVETTA FINTA: il disco costruito e' grande quanto serve; la copia di UTM si porta a 10 GB
+# (vuoti: il Mac non li occupa) e al primo avvio systemd-repart ci allarga la partizione dei dati
+[ -f "$disco" ] && truncate -s 10G "$disco"
 $utmctl start $vm

@@ -2,3 +2,4 @@ build/
 __pycache__/
 test/risultati/
 .claude/worktrees/
+.server-x86
